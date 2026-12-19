@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Миний GPS">
+<meta name="theme-color" content="#1f6feb">
+<title>Миний GPS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="infobar" class="card">
+  <div id="coords">Байршил хайж байна…</div>
+  <div id="coords2" class="muted"></div>
+</div>
+
+<div id="trackstats" class="card hidden">
+  <span class="rec-dot"></span>
+  <b>Бичиж байна</b>
+  <span id="ts-dist">0 м</span> · <span id="ts-time">0:00</span> · <span id="ts-speed">0 км/ц</span>
+</div>
+
+<div id="measurebar" class="card hidden">
+  <div><b>Зай хэмжих:</b> <span id="m-total">0 м</span></div>
+  <div class="muted">Газрын зураг дээр дарж цэг нэмнэ</div>
+  <div class="row">
+    <button id="m-undo">Буцаах</button>
+    <button id="m-clear">Цэвэрлэх</button>
+    <button id="m-close" class="primary">Дуусгах</button>
+  </div>
+</div>
+
+<button id="btn-locate" class="fab fab-right" title="Миний байршил">◎</button>
+
+<nav id="toolbar">
+  <button id="btn-point"><span class="ic">📍</span>Цэг</button>
+  <button id="btn-track"><span class="ic">⏺</span><span id="btn-track-label">Зам бичих</span></button>
+  <button id="btn-measure"><span class="ic">📏</span>Зай</button>
+  <button id="btn-list"><span class="ic">☰</span>Жагсаалт</button>
+  <button id="btn-nature"><span class="ic">🌤</span>Цаг агаар</button>
+  <button id="btn-settings"><span class="ic">⚙</span>Тохиргоо</button>
+</nav>
+
+<!-- Bottom sheet: lists -->
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-head">
+    <div class="tabs">
+      <button data-tab="points" class="tab active">Цэгүүд</button>
+      <button data-tab="tracks" class="tab">Замууд</button>
+    </div>
+    <button class="close" data-close="sheet">✕</button>
+  </div>
+  <div id="tab-points" class="sheet-body"></div>
+  <div id="tab-tracks" class="sheet-body hidden"></div>
+</div>
+
+<!-- Weather / sun & moon / fish activity -->
+<div id="nature" class="sheet hidden">
+  <div class="sheet-head">
+    <div class="tabs">
+      <button data-ntab="weather" class="ntab tab active">Цаг агаар</button>
+      <button data-ntab="astro" class="ntab tab">Нар · Сар</button>
+      <button data-ntab="fish" class="ntab tab">Загас</button>
+    </div>
+    <button class="close" data-close="nature">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div id="n-loc" class="muted small"></div>
+    <div id="ntab-weather"></div>
+    <div id="ntab-astro" class="hidden"></div>
+    <div id="ntab-fish" class="hidden"></div>
+  </div>
+</div>
+
+<!-- Settings / map download -->
+<div id="settings" class="sheet hidden">
+  <div class="sheet-head">
+    <b>Тохиргоо ба газрын зураг</b>
+    <button class="close" data-close="settings">✕</button>
+  </div>
+  <div class="sheet-body">
+    <h3>Офлайн газрын зураг (Монгол, ~300 МБ)</h3>
+    <div id="map-status" class="muted">Шалгаж байна…</div>
+    <div class="progress hidden" id="dl-progress"><div id="dl-bar"></div></div>
+    <div id="dl-text" class="muted"></div>
+    <div class="row">
+      <button id="btn-download" class="primary">Газрын зураг татах</button>
+      <label class="btn">Файлаас сонгох<input id="file-map" type="file" hidden></label>
+    </div>
+    <button id="btn-delete-map" class="danger small">Газрын зургийг устгах</button>
+    <p class="muted small">Wi‑Fi-тай үед нэг удаа татна. Дараа нь интернэтгүй ажиллана.</p>
+
+    <h3>Хадгалсан мэдээлэл</h3>
+    <div id="storage-info" class="muted"></div>
+    <div class="row">
+      <button id="btn-backup">Нөөц файл гаргах</button>
+      <label class="btn">Нөөц сэргээх<input id="file-backup" type="file" accept=".json,application/json" hidden></label>
+    </div>
+    <p class="muted small">Цэг, замаа хааяа нөөц файл болгон хадгалж байгаарай.</p>
+
+    <h3>Тухай</h3>
+    <p class="muted small">Газрын зураг: © OpenStreetMap хувь нэмэрлэгчид, Protomaps. Програм: MapLibre, PMTiles. <span id="app-version"></span></p>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box card">
+    <div id="modal-title"></div>
+    <input id="modal-input" type="text" autocomplete="off">
+    <div class="row">
+      <button id="modal-cancel">Болих</button>
+      <button id="modal-ok" class="primary">Хадгалах</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/pmtiles.js"></script>
+<script src="lib/suncalc.js"></script>
+<script src="map-layers.js"></script>
+<script src="app.js"></script>
+<script src="nature.js"></script>
+</body>
+</html>
