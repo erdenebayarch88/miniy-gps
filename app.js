@@ -1,7 +1,7 @@
 /* Миний GPS — офлайн газрын зурагтай GPS веб апп */
 'use strict';
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.9.0';
 const MONGOLIA_BOUNDS = [[87.7, 41.5], [119.95, 52.2]];
 const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 
@@ -320,7 +320,12 @@ async function initMap() {
       if (state.measure) {
         state.measure.push([e.lngLat.lng, e.lngLat.lat]);
         refreshMeasure();
+        return;
       }
+      // Нэг дарахад: тэр газар руу очих маршрут (хадгалсан цэг дээр дарвал цэгийн цэс гарна)
+      if (map.queryRenderedFeatures(e.point, { layers: ['points'] }).length) return;
+      if (longPressFired) { longPressFired = false; return; }
+      window.startGotoAt(e.lngLat.lng, e.lngLat.lat);
     });
   });
 
@@ -334,20 +339,37 @@ async function initMap() {
   }
 }
 
+let longPressFired = false;
 function setupLongPress() {
   let timer = null, startPt = null;
   const cancel = () => { clearTimeout(timer); timer = null; };
   map.on('touchstart', (e) => {
+    longPressFired = false;
     if (e.originalEvent.touches.length !== 1 || state.measure) return;
     startPt = e.point;
     const ll = e.lngLat;
-    timer = setTimeout(() => { timer = null; addPointAt(ll.lng, ll.lat); }, 650);
+    timer = setTimeout(() => { timer = null; longPressFired = true; addPointAt(ll.lng, ll.lat); }, 650);
   });
   map.on('touchmove', (e) => { if (timer && startPt && (Math.abs(e.point.x - startPt.x) > 8 || Math.abs(e.point.y - startPt.y) > 8)) cancel(); });
   map.on('touchend', cancel);
   map.on('touchcancel', cancel);
   map.on('movestart', (e) => { if (e.originalEvent) cancel(); });
   map.on('contextmenu', (e) => addPointAt(e.lngLat.lng, e.lngLat.lat)); // desktop right-click
+}
+
+// Газрын зураг дээр удаан дарахад гарах цэс: очих, цэг хадгалах
+function showMapMenu(lon, lat) {
+  if (popup) popup.remove();
+  const d = state.me ? `<div>Надаас шулуунаар: <b>${fmtDist(haversine([state.me.lon, state.me.lat], [lon, lat]))}</b></div>` : '';
+  const html = `<div class="muted small">${fmtCoord(lat, lon)}</div>${d}
+    <div class="row">
+      <button class="small primary" data-act="goto">➜ Очих</button>
+      <button class="small" data-act="save">📍 Цэг хадгалах</button>
+    </div>`;
+  popup = new maplibregl.Popup({ offset: 6, closeButton: true }).setLngLat([lon, lat]).setHTML(html).addTo(map);
+  const el = popup.getElement();
+  el.querySelector('[data-act=goto]').onclick = () => { popup.remove(); window.startGotoAt(lon, lat); };
+  el.querySelector('[data-act=save]').onclick = () => { popup.remove(); addPointAt(lon, lat); };
 }
 
 /* ---------------- GPS ---------------- */

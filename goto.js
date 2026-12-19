@@ -10,16 +10,30 @@ function bearing(a, b) { // a,b = [lon,lat] -> 0..360, хойд = 0
   const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
   return (Math.atan2(y, x) / r + 360) % 360;
 }
-function gotoTarget() { return G.id ? state.points.find(p => p.id === G.id) : null; }
+function gotoTarget() {
+  if (G.id === 'tmp') return G.tmp;
+  return G.id ? state.points.find(p => p.id === G.id) : null;
+}
+let tmpMarker = null;
+function showTmpMarker() {
+  if (tmpMarker) { tmpMarker.remove(); tmpMarker = null; }
+  if (G.id === 'tmp' && G.tmp && map) tmpMarker = new maplibregl.Marker({ color: '#0969da' }).setLngLat([G.tmp.lon, G.tmp.lat]).addTo(map);
+}
 
 window.gotoId = () => G.id;
 
+// Хадгалаагүй дурын газар руу очих
+window.startGotoAt = (lon, lat, name) => {
+  G.tmp = { id: 'tmp', name: name || 'Сонгосон газар', lon, lat };
+  window.startGoto('tmp');
+};
 window.startGoto = async (id) => {
-  const p = state.points.find(x => x.id === id);
+  const p = id === 'tmp' ? G.tmp : state.points.find(x => x.id === id);
   if (!p) return;
   G.id = id; G.arrived = false; G.route = null; G.lastRouteAt = 0;
   loadGraph().then(() => requestRoute(true));
-  await DB.put('kv', id, 'goto');
+  await DB.put('kv', id === 'tmp' ? { tmp: G.tmp } : id, 'goto');
+  showTmpMarker();
   $('gotobar').classList.remove('hidden');
   $('g-name').textContent = p.name;
   if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') enableCompass();
@@ -28,7 +42,7 @@ window.startGoto = async (id) => {
 };
 
 window.stopGoto = async () => {
-  G.id = null;
+  G.id = null; G.tmp = null; showTmpMarker();
   await DB.del('kv', 'goto');
   $('gotobar').classList.add('hidden');
   G.route = null;
@@ -229,9 +243,12 @@ $('g-compass').onclick = () => { if (!G.compassOn) enableCompass(); };
 // Апп дахин нээгдэхэд өмнөх "очих" горимыг сэргээнэ
 (async () => {
   for (let i = 0; i < 40 && !state.points.length; i++) await new Promise(r => setTimeout(r, 100));
-  const id = await DB.get('kv', 'goto').catch(() => null);
-  if (id && state.points.find(p => p.id === id)) {
+  let id = await DB.get('kv', 'goto').catch(() => null);
+  if (id && typeof id === 'object' && id.tmp) { G.tmp = id.tmp; id = 'tmp'; }
+  if (id && (id === 'tmp' || state.points.find(p => p.id === id))) {
     G.id = id;
+    for (let i = 0; i < 50 && !map; i++) await new Promise(r => setTimeout(r, 100));
+    showTmpMarker();
     $('gotobar').classList.remove('hidden');
     $('g-name').textContent = gotoTarget().name;
     window.onGotoPos();
