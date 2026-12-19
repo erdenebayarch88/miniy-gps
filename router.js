@@ -164,7 +164,7 @@ else if (typeof self !== 'undefined' && typeof window === 'undefined') {
     const m = ev.data;
     try {
       if (m.type === 'load') self.postMessage({ type: 'loaded', id: m.id, info: R.load(m.buffer) });
-      else if (m.type === 'route') self.postMessage({ type: 'route', id: m.id, result: R.route(m.fx, m.fy, m.tx, m.ty) });
+      else if (m.type === 'route') self.postMessage({ type: 'route', id: m.id, tx: m.tx, ty: m.ty, result: R.route(m.fx, m.fy, m.tx, m.ty) });
     } catch (e) { self.postMessage({ type: 'error', id: m.id, error: String(e && e.message || e) }); }
   };
 }

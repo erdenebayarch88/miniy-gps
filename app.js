@@ -1,7 +1,7 @@
 /* Миний GPS — офлайн газрын зурагтай GPS веб апп */
 'use strict';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const MONGOLIA_BOUNDS = [[87.7, 41.5], [119.95, 52.2]];
 const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 
@@ -325,10 +325,10 @@ async function initMap() {
         refreshMeasure();
         return;
       }
-      // Нэг дарахад: тэр газар руу очих маршрут (хадгалсан цэг дээр дарвал цэгийн цэс гарна)
+      // Нэг дарахад: тэмдэг тавиад жижиг цэс (Очих / Хадгалах). Хадгалсан цэг дээр дарвал цэгийн цэс.
       if (map.queryRenderedFeatures(e.point, { layers: ['points'] }).length) return;
       if (longPressFired) { longPressFired = false; return; }
-      window.startGotoAt(e.lngLat.lng, e.lngLat.lat);
+      showMapMenu(e.lngLat.lng, e.lngLat.lat);
     });
   });
 
@@ -360,19 +360,24 @@ function setupLongPress() {
   map.on('contextmenu', (e) => addPointAt(e.lngLat.lng, e.lngLat.lat)); // desktop right-click
 }
 
-// Газрын зураг дээр удаан дарахад гарах цэс: очих, цэг хадгалах
+// Газрын зураг дээр нэг дарахад гарах цэс: очих, цэг хадгалах
+let pickMarker = null;
+function clearPick() { if (pickMarker) { pickMarker.remove(); pickMarker = null; } }
 function showMapMenu(lon, lat) {
   if (popup) popup.remove();
+  clearPick();
+  pickMarker = new maplibregl.Marker({ color: '#6e7781', scale: 0.8 }).setLngLat([lon, lat]).addTo(map);
   const d = state.me ? `<div>Надаас шулуунаар: <b>${fmtDist(haversine([state.me.lon, state.me.lat], [lon, lat]))}</b></div>` : '';
   const html = `<div class="muted small">${fmtCoord(lat, lon)}</div>${d}
     <div class="row">
       <button class="small primary" data-act="goto">➜ Очих</button>
       <button class="small" data-act="save">📍 Цэг хадгалах</button>
     </div>`;
-  popup = new maplibregl.Popup({ offset: 6, closeButton: true }).setLngLat([lon, lat]).setHTML(html).addTo(map);
-  const el = popup.getElement();
-  el.querySelector('[data-act=goto]').onclick = () => { popup.remove(); window.startGotoAt(lon, lat); };
-  el.querySelector('[data-act=save]').onclick = () => { popup.remove(); addPointAt(lon, lat); };
+  const pp = popup = new maplibregl.Popup({ offset: [0, -30], closeButton: true }).setLngLat([lon, lat]).setHTML(html).addTo(map);
+  pp.on('close', () => { if (popup === pp) clearPick(); });
+  const el = pp.getElement();
+  el.querySelector('[data-act=goto]').onclick = () => { pp.remove(); clearPick(); window.startGotoAt(lon, lat); };
+  el.querySelector('[data-act=save]').onclick = () => { pp.remove(); clearPick(); addPointAt(lon, lat); };
 }
 
 /* ---------------- GPS ---------------- */
@@ -434,6 +439,7 @@ async function addPointAt(lon, lat, alt) {
 let popup;
 function showPointPopup(p) {
   if (popup) popup.remove();
+  clearPick();
   const distTxt = state.me ? `<div>Надаас: <b>${fmtDist(haversine([state.me.lon, state.me.lat], [p.lon, p.lat]))}</b></div>` : '';
   const html = `<div class="t"><b>${esc(p.name)}</b></div>
     <div class="muted small">${fmtCoord(p.lat, p.lon)}</div>${distTxt}

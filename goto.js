@@ -1,7 +1,7 @@
 /* Цэг рүү очих: шулуун чиглэл, үлдсэн зай, зүг, луужин сум, хүрэхэд мэдэгдэх */
 'use strict';
 
-const G = { id: null, heading: null, compassOn: false, arrived: false,
+const G = { preview: false, id: null, heading: null, compassOn: false, arrived: false,
   route: null, cum: null, routing: false, lastRouteAt: 0, worker: null, graphReady: false, noGraphWarned: false };
 const CARD = ['Хойд', 'Зүүн хойд', 'Зүүн', 'Зүүн өмнө', 'Өмнө', 'Баруун өмнө', 'Баруун', 'Баруун хойд'];
 
@@ -24,27 +24,49 @@ window.gotoId = () => G.id;
 
 // Хадгалаагүй дурын газар руу очих
 window.startGotoAt = (lon, lat, name) => {
-  G.tmp = { id: 'tmp', name: name || 'Сонгосон газар', lon, lat };
-  window.startGoto('tmp');
+  window.startGoto('tmp', { id: 'tmp', name: name || 'Сонгосон газар', lon, lat });
 };
-window.startGoto = async (id) => {
-  const p = id === 'tmp' ? G.tmp : state.points.find(x => x.id === id);
+window.startGoto = async (id, tmpObj) => {
+  const p = id === 'tmp' ? (tmpObj || G.tmp) : state.points.find(x => x.id === id);
   if (!p) return;
-  G.id = id; G.arrived = false; G.route = null; G.lastRouteAt = 0;
+  // Эхлээд маршрутыг урьдчилан харуулна. "Эхлэх" дарсны дараа чиглүүлэлт эхэлнэ.
+  G.prev = G.preview ? G.prev : (G.id ? { id: G.id, tmp: G.tmp && { ...G.tmp } } : null);
+  if (id === 'tmp') G.tmp = p;
+  G.id = id; G.arrived = false; G.route = null; G.lastRouteAt = 0; G.preview = true;
   loadGraph().then(() => requestRoute(true));
-  await DB.put('kv', id === 'tmp' ? { tmp: G.tmp } : id, 'goto');
-  showTmpMarker();
-  $('gotobar').classList.remove('hidden');
+  showTmpMarker(); uiGoto();
   $('g-name').textContent = p.name;
-  if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') enableCompass();
   window.onGotoPos();
   fitGoto();
 };
+function uiGoto() {
+  $('gotobar').classList.toggle('hidden', !G.id);
+  $('gotobar').classList.toggle('preview', G.preview);
+  $('g-prev-row').classList.toggle('hidden', !G.preview);
+  $('g-nav-row').classList.toggle('hidden', G.preview);
+}
+async function beginGoto() {
+  if (!G.id) return;
+  G.preview = false; G.prev = null; uiGoto();
+  await DB.put('kv', G.id === 'tmp' ? { tmp: G.tmp } : G.id, 'goto');
+  if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') enableCompass();
+  if (state.me) { setFollow(true); map.flyTo({ center: [state.me.lon, state.me.lat], zoom: Math.max(map.getZoom(), 15) }); }
+  toast('Чиглүүлэлт эхэллээ');
+  window.onGotoPos();
+}
+async function cancelPreview() {
+  const prev = G.prev; G.prev = null; G.preview = false;
+  if (prev) { // өмнөх идэвхтэй чиглүүлэлт рүү буцна
+    G.id = prev.id; G.tmp = prev.tmp; G.route = null; G.lastRouteAt = 0;
+    showTmpMarker(); uiGoto(); $('g-name').textContent = gotoTarget() ? gotoTarget().name : '';
+    requestRoute(true); window.onGotoPos();
+  } else window.stopGoto();
+}
 
 window.stopGoto = async () => {
-  G.id = null; G.tmp = null; showTmpMarker();
+  G.id = null; G.tmp = null; G.preview = false; G.prev = null; showTmpMarker();
   await DB.del('kv', 'goto');
-  $('gotobar').classList.add('hidden');
+  uiGoto();
   G.route = null;
   if (map && map.getSource('goto')) map.getSource('goto').setData(emptyFC());
   if (map && map.getSource('route')) map.getSource('route').setData(emptyFC());
@@ -88,6 +110,8 @@ function getWorker() {
       else if (m.type === 'route') {
         G.routing = false;
         if (!G.id) return;
+        const tg = gotoTarget();
+        if (!tg || Math.abs(tg.lon * 1e6 - m.tx) > 1 || Math.abs(tg.lat * 1e6 - m.ty) > 1) { G.route = null; requestRoute(true); return; } // хуучин зорилтын хариу
         if (m.result && m.result.coords.length > 1) { G.route = m.result; G.cum = routeCum(m.result.coords); }
         else { G.route = null; toast('Зам олдсонгүй. Шулуун чиглэл харуулж байна.'); }
         window.onGotoPos();
@@ -165,6 +189,11 @@ window.onGotoPos = () => {
   if (G.compassOn && G.heading != null) ref = G.heading;
   else if (state.me.heading != null && state.me.speed > 1) ref = state.me.heading;
   $('g-arrow').style.transform = `rotate(${brgA - ref - 90}deg)`;
+  if (G.preview) {
+    $('g-dist').textContent = (viaRoad ? 'Замаар ' : 'Шулуунаар ') + fmtDist(remain);
+    $('g-dir').textContent = (G.routing && !viaRoad ? 'Маршрут тооцоолж байна… · ' : '') + (timeTxt ? 'Хугацаа ' + timeTxt + ' · ' : '') + `${CARD[Math.round(brgT / 45) % 8]} зүгт`;
+    return;
+  }
   if (!G.arrived && straight <= Math.max(25, state.me.acc)) {
     G.arrived = true;
     toast('🎉 Та "' + p.name + '" цэгт хүрлээ!', 5000);
@@ -237,6 +266,8 @@ async function enableCompass() {
 }
 
 $('g-stop').onclick = () => window.stopGoto();
+$('g-start').onclick = beginGoto;
+$('g-cancel').onclick = cancelPreview;
 $('g-fit').onclick = fitGoto;
 $('g-compass').onclick = () => { if (!G.compassOn) enableCompass(); };
 
@@ -249,7 +280,7 @@ $('g-compass').onclick = () => { if (!G.compassOn) enableCompass(); };
     G.id = id;
     for (let i = 0; i < 50 && !map; i++) await new Promise(r => setTimeout(r, 100));
     showTmpMarker();
-    $('gotobar').classList.remove('hidden');
+    uiGoto();
     $('g-name').textContent = gotoTarget().name;
     window.onGotoPos();
   }
