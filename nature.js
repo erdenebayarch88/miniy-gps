@@ -58,7 +58,7 @@ async function fetchWeather(force, loc = nLoc(), silent = false, maxAgeMin = 60)
   if (!navigator.onLine) { if (force) toast('Интернэт алга. Сүүлд татсан мэдээг харуулж байна.'); return; }
   if (!silent) { N.loading = true; renderNature(); }
   const params = new URLSearchParams({
-    latitude: loc.lat.toFixed(4), longitude: loc.lon.toFixed(4), timezone: 'auto', forecast_days: '7', past_days: '1',
+    latitude: loc.lat.toFixed(4), longitude: loc.lon.toFixed(4), timezone: 'auto', forecast_days: '7', past_days: '7',
     wind_speed_unit: 'ms',
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation',
     hourly: 'temperature_2m,precipitation,snowfall,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl',
@@ -325,6 +325,7 @@ const WHY = {
   'calm': ['🪞', 'Салхигүй тогтуун', 0],
   'east': ['🧭', 'Зүүн салхи — ардын туршлагаар загас муу иддэг', -1],
   'westsouth': ['🧭', 'Баруун/өмнөд салхи — ардын туршлагаар сайн', 1],
+  'w-icecover': ['🧊', 'Мөс тогтсон байх магадлалтай — мөсөн доорх загас удаан', -1],
   'w-ice': ['🧊', 'Ус маш хүйтэн (4°-аас доош) — загас удаан', -1],
   'w-cool': ['💧', 'Ус сэрүүн (4–10°) — идэвх дунд', -1],
   'w-good': ['🐟', 'Усны температур тохиромжтой (10–22°)', 1],
@@ -342,12 +343,24 @@ function waterEffect(w, elev) {
   if (!w) return null;
   const why = []; let adj = 0;
   const t = w.temp, d = doSat(t, elev);
-  if (t < 4) { adj -= 0.15; why.push('w-ice'); } else if (t < 10) { adj -= 0.05; why.push('w-cool'); }
+  if (w.ice) { adj -= 0.12; why.push('w-icecover'); }
+  else if (t < 4) { adj -= 0.15; why.push('w-ice'); } else if (t < 10) { adj -= 0.05; why.push('w-cool'); }
   else if (t <= 22) { adj += 0.05; why.push('w-good'); } else if (t >= 25) { adj -= 0.1; why.push('w-warm'); }
   if (d < 5) { adj -= 0.15; why.push('do-low'); }
   return { adj, why, temp: t, do: d };
 }
 const WATER_MAX_AGE = 3 * 86400000;
+// Усны температурыг агаарын 7 хоногийн дундаж температураас ойролцоогоор тооцоолно (нуур, голын гадаргын ус)
+function estWater(wx, t) {
+  if (!wx || !wx.hourly || !wx.hourly.temperature_2m) return null;
+  const T = wxIndex(wx), A = wx.hourly.temperature_2m;
+  let sum = 0, n = 0;
+  for (let i = 0; i < T.length; i++) if (T[i] <= t && T[i] > t - 7 * 86400000 && A[i] != null) { sum += A[i]; n++; }
+  if (n < 72) return null; // 3 хоногоос бага өгөгдөл
+  const mean = sum / n;
+  if (mean <= -2) return { temp: 2, ice: true, est: true, mean, days: n / 24 };
+  return { temp: Math.max(0.5, Math.min(28, 3 + 0.8 * mean)), ice: false, est: true, mean, days: n / 24 };
+}
 function compass16(d) { return ['Х', 'ХХЗ', 'ЗХ', 'ЗХЗ', 'З', 'ЗӨЗ', 'ЗӨ', 'ӨӨЗ', 'Ө', 'ӨӨБ', 'БӨ', 'БӨБ', 'Б', 'БХБ', 'БХ', 'ХХБ'][Math.round(d / 22.5) % 16]; }
 
 async function renderFish(el) {
@@ -357,8 +370,10 @@ async function renderFish(el) {
   const elev = rec && rec.data && rec.data.elevation != null ? rec.data.elevation : null;
   const wrec = await DB.get('kv', 'water:' + loc.key).catch(() => null);
   const wFresh = wrec && (Date.now() - wrec.t < WATER_MAX_AGE) ? wrec : null;
-  const water = wFresh ? waterEffect(wFresh, elev ?? 1300) : null;
   const d0 = dayStart(N.day);
+  const waterFor = (dd) => { const w = wFresh || estWater(wx, dd.getTime() + 12 * 3600000); return w ? waterEffect(w, elev ?? 1300) : null; };
+  const wNow = wFresh || estWater(wx, N.day === 0 ? Date.now() : d0.getTime() + 12 * 3600000);
+  const water = wNow ? Object.assign(waterEffect(wNow, elev ?? 1300), { src: wNow }) : null;
   const s = solunarDay(d0, lat, lon, wx, water);
   const [mIc, mTx] = moonPhaseInfo(s.ill.phase);
   const stars = '★'.repeat(s.rating[0]) + '☆'.repeat(4 - s.rating[0]);
@@ -404,7 +419,7 @@ async function renderFish(el) {
 
   // 7 хоногийн тойм
   const week = [];
-  for (let i = 0; i < 7; i++) { const dd = dayStart(N.day + i); const r = solunarDay(dd, lat, lon, wx, water); week.push({ d: dd, r: r.rating, w: r.avgW != null }); }
+  for (let i = 0; i < 7; i++) { const dd = dayStart(N.day + i); const r = solunarDay(dd, lat, lon, wx, waterFor(dd)); week.push({ d: dd, r: r.rating, w: r.avgW != null }); }
 
   el.innerHTML = `${dayNav()}
     <div class="f-rating"><span class="f-stars">${stars}</span> <b>${s.rating[1]}</b> өдөр
@@ -417,12 +432,17 @@ async function renderFish(el) {
     ${windBox}
     <h3>💧 Ус</h3>
     <div class="w-press">
-      <div class="row" style="align-items:center;margin:0">Усны температур
+      ${water ? `<div>🌡 Усны температур: <b>${water.src.est ? '≈ ' : ''}${water.temp.toFixed(1)} °C</b>${water.src.ice ? ' 🧊 мөсөн доор' : ''}</div>
+      <div class="muted small">${water.src.est ? `Сүүлийн ${Math.round(water.src.days)} хоногийн агаарын дундаж ${water.src.mean.toFixed(1)}°-аас тооцоолсон ойролцоо утга` : `Таны хэмжсэн утга · ${fmtDate(water.src.t)}`}</div>
+      <div>🫧 Усан дахь хүчилтөрөгч: <b>${water.do.toFixed(1)} мг/л</b>${water.do < 5 ? ' — бага' : water.do >= 8 ? ' — хангалттай' : ' — дунд'}</div>
+      <div class="muted small">Ханасан үеийн онолын хэмжээ, ${Math.round(elev ?? 1300)} м өндөрт. Мөсөн доор удаан хаагдсан, ургамал ихтэй усанд бодит хэмжээ бага байж болно.</div>`
+      : '<div class="muted small">Усны температурыг тооцоолохын тулд интернэттэй үед "Цаг агаар" табыг нээж мэдээ татна уу.</div>'}
+      <details ${wrec ? 'open' : ''}><summary class="small">Хэмжсэн утгаа оруулах (заавал биш)</summary>
+      <div class="row" style="align-items:center">
         <input id="wt-in" type="number" inputmode="decimal" step="0.5" placeholder="°C" value="${wrec ? wrec.temp : ''}" style="width:80px;font-size:16px;padding:6px;border:1px solid #d0d7de;border-radius:8px">
         <button id="wt-save" class="small primary">Хадгалах</button>${wrec ? '<button id="wt-clear" class="small">Арилгах</button>' : ''}</div>
-      ${wrec ? `<div class="small">${wFresh ? '' : '⚠️ 3 хоногоос хуучин тул тооцоонд ороогүй · '}Хэмжсэн: ${fmtDate(wrec.t)} · ${esc(loc.src)}</div>` : '<div class="muted small">Термометрээр хэмжээд оруулна уу (цэг тус бүрт тусад нь хадгална, 3 хоног хүчинтэй).</div>'}
-      ${water ? `<div class="small">🫧 Усан дахь хүчилтөрөгч: <b>${water.do.toFixed(1)} мг/л</b> (ханасан үеийн онолын хэмжээ, ${Math.round(elev ?? 1300)} м өндөрт)${water.do < 5 ? ' — бага' : water.do >= 8 ? ' — хангалттай' : ' — дунд'}</div>
-      <div class="muted small">Бодит хэмжээ үүнээс бага байж болно: мөсөн доор удаан хаагдсан, хүчтэй халсан, ургамал ихтэй усанд хүчилтөрөгч буурдаг.</div>` : ''}
+      ${wrec && !wFresh ? '<div class="small">⚠️ Хэмжсэн утга 3 хоногоос хуучин тул тооцоолсон утгыг ашиглаж байна.</div>' : ''}
+      </details>
     </div>
     <h3>Идэвхтэй үеүд</h3>
     ${s.periods.length ? s.periods.map(p => {

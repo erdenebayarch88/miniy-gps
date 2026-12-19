@@ -1,7 +1,7 @@
 /* Миний GPS — офлайн газрын зурагтай GPS веб апп */
 'use strict';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const MONGOLIA_BOUNDS = [[87.7, 41.5], [119.95, 52.2]];
 const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 
