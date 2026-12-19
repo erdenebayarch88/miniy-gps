@@ -61,7 +61,7 @@ button.small { padding: 6px 10px; font-size: 13px; }
 .empty { padding: 20px 0; text-align: center; color: var(--muted); }
 
 .progress { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; margin: 8px 0; }
-#dl-bar { height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+#dl-bar, #rt-bar { height: 100%; width: 0; background: var(--blue); transition: width .2s; }
 
 .modal { position: absolute; inset: 0; background: rgba(0,0,0,.35); z-index: 20; display: flex; align-items: center; justify-content: center; }
 .modal-box { width: min(92%, 380px); padding: 16px; }
@@ -115,3 +115,11 @@ button.small { padding: 6px 10px; font-size: 13px; }
 .g-dist { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #gotobar .row { margin-bottom: 0; }
 #gotobar, #measurebar, #trackstats { z-index: 4; }
+
+.f-bar { position: relative; }
+.f-sol { position: absolute; left: 0; right: 0; height: 2px; background: #1f2328; opacity: .55; }
+.f-wx { display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; font-size: 14px; line-height: 1.1; margin-top: 2px; min-height: 30px; }
+.f-wx small { font-size: 11px; color: var(--muted); }
+
+.f-wind { display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; font-size: 14px; line-height: 1.25; background: #f6f8fa; border-radius: 8px; padding: 6px 0; }
+.f-wind small { font-size: 11px; color: var(--muted); }

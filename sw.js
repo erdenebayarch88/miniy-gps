@@ -1,6 +1,6 @@
 /* Миний GPS — service worker: апп-ын файлуудыг офлайн хадгална */
-const CACHE = 'miniigps-v1.3.0';
-const FILES = ["./", "app.css", "app.js", "fonts/Noto%20Sans%20Italic/0-255.pbf", "fonts/Noto%20Sans%20Italic/1024-1279.pbf", "fonts/Noto%20Sans%20Italic/256-511.pbf", "fonts/Noto%20Sans%20Italic/8192-8447.pbf", "fonts/Noto%20Sans%20Medium/0-255.pbf", "fonts/Noto%20Sans%20Medium/1024-1279.pbf", "fonts/Noto%20Sans%20Medium/256-511.pbf", "fonts/Noto%20Sans%20Medium/8192-8447.pbf", "fonts/Noto%20Sans%20Regular/0-255.pbf", "fonts/Noto%20Sans%20Regular/1024-1279.pbf", "fonts/Noto%20Sans%20Regular/256-511.pbf", "fonts/Noto%20Sans%20Regular/8192-8447.pbf", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "lib/LICENSE-maplibre.txt", "lib/LICENSE-suncalc.txt", "lib/maplibre-gl.css", "lib/maplibre-gl.js", "lib/pmtiles.js", "lib/suncalc.js", "manifest.webmanifest", "map-layers.js", "goto.js", "nature.js", "sprites/light@2x.json", "sprites/light@2x.png", "sprites/light.json", "sprites/light.png"];
+const CACHE = 'miniigps-v1.6.0';
+const FILES = ["./", "app.css", "app.js", "fonts/Noto%20Sans%20Italic/0-255.pbf", "fonts/Noto%20Sans%20Italic/1024-1279.pbf", "fonts/Noto%20Sans%20Italic/256-511.pbf", "fonts/Noto%20Sans%20Italic/8192-8447.pbf", "fonts/Noto%20Sans%20Medium/0-255.pbf", "fonts/Noto%20Sans%20Medium/1024-1279.pbf", "fonts/Noto%20Sans%20Medium/256-511.pbf", "fonts/Noto%20Sans%20Medium/8192-8447.pbf", "fonts/Noto%20Sans%20Regular/0-255.pbf", "fonts/Noto%20Sans%20Regular/1024-1279.pbf", "fonts/Noto%20Sans%20Regular/256-511.pbf", "fonts/Noto%20Sans%20Regular/8192-8447.pbf", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "lib/LICENSE-maplibre.txt", "lib/LICENSE-suncalc.txt", "lib/maplibre-gl.css", "lib/maplibre-gl.js", "lib/pmtiles.js", "lib/suncalc.js", "manifest.webmanifest", "map-layers.js", "goto.js", "router.js", "nature.js", "sprites/light@2x.json", "sprites/light@2x.png", "sprites/light.json", "sprites/light.png"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.includes('/map/')) return; // газрын зургийн хэсгүүдийг шууд сүлжээнээс
+  if (url.pathname.includes('/map/') || url.pathname.includes('/route/')) return; // газрын зургийн хэсгүүдийг шууд сүлжээнээс
   e.respondWith((async () => {
     const cached = await caches.match(e.request, { ignoreSearch: true });
     if (cached) return cached;

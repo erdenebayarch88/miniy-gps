@@ -1,0 +1,14 @@
+{
+ "version": "roads-20261214-v1",
+ "bytes": 13965120,
+ "parts": [
+  {
+   "name": "roads.bin.part00",
+   "size": 9000000
+  },
+  {
+   "name": "roads.bin.part01",
+   "size": 4965120
+  }
+ ]
+}

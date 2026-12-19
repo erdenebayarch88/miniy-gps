@@ -1,7 +1,7 @@
 /* Миний GPS — офлайн газрын зурагтай GPS веб апп */
 'use strict';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.6.0';
 const MONGOLIA_BOUNDS = [[87.7, 41.5], [119.95, 52.2]];
 const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 
@@ -290,6 +290,11 @@ async function initMap() {
       paint: { 'line-color': '#bf8700', 'line-width': 3, 'line-dasharray': [2, 1] } });
     map.addLayer({ id: 'measure-pt', type: 'circle', source: 'measure', filter: ['==', '$type', 'Point'],
       paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#bf8700', 'circle-stroke-width': 2 } });
+    map.addSource('route', { type: 'geojson', data: emptyFC() });
+    map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 9 } });
+    map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#0969da', 'line-width': 6 } });
     map.addLayer({ id: 'goto', type: 'line', source: 'goto', layout: { 'line-cap': 'round' },
       paint: { 'line-color': '#0969da', 'line-width': 4, 'line-dasharray': [1, 1.5], 'line-opacity': 0.9 } });
     map.addLayer({ id: 'points', type: 'circle', source: 'points',
@@ -619,6 +624,7 @@ async function updateMapStatus() {
     s += '<br><b>Анхаар:</b> Эхлээд Safari-ийн "Хуваалцах ⬆" › "Нүүр дэлгэцэнд нэмэх" хийж, нүүр дэлгэц дээрх апп-аас нээгээд татна уу. Safari дотор татсан зураг апп-д харагдахгүй.';
   }
   $('map-status').innerHTML = s;
+  if (window.updateRouteStatus) window.updateRouteStatus();
   $('btn-delete-map').classList.toggle('hidden', !(meta && (meta.complete || (meta.done && meta.done.length))));
   if (navigator.storage && navigator.storage.estimate) {
     try {
