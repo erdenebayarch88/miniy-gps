@@ -146,3 +146,5 @@ button.active { background: #ddf4ff; border-color: #54aeff; }
 .fl-st { display: grid; grid-template-columns: 150px 1fr 28px auto; gap: 6px; align-items: center; font-size: 14px; margin: 3px 0; }
 .fl-bar { background: #eaeef2; height: 10px; border-radius: 5px; overflow: hidden; }
 .fl-bar i { display: block; height: 100%; background: #1a7f37; }
+#gotobar.preview { border: 2px solid var(--blue); }
+#g-start { flex: 1; font-size: 17px; }
