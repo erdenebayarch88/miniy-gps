@@ -488,13 +488,14 @@ async function renderNature() {
     N.place = e.target.value || null; renderNature();
     fetchWeather(false).then(() => { if (N.tab === 'weather') renderNature(); });
   };
-  ['weather', 'astro', 'fish'].forEach(t => {
+  ['weather', 'astro', 'fish', 'log'].forEach(t => {
     $('ntab-' + t).classList.toggle('hidden', t !== N.tab);
     if (t !== N.tab) $('ntab-' + t).innerHTML = '';
   });
   document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('active', b.dataset.ntab === N.tab));
   if (N.tab === 'weather') renderWeather($('ntab-weather'), await DB.get('kv', loc.key));
   else if (N.tab === 'astro') renderAstro($('ntab-astro'));
+  else if (N.tab === 'log') window.renderFishLog($('ntab-log'));
   else renderFish($('ntab-fish'));
 }
 

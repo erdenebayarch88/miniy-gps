@@ -56,6 +56,9 @@
 </div>
 
 <button id="btn-locate" class="fab fab-right" title="Миний байршил">◎</button>
+<button id="btn-layers" class="fab fab-layers" title="Газрын зургийн төрөл">🗂</button>
+<button id="btn-sos" class="fab fab-sos" title="Яаралтай тусламж">SOS</button>
+<div id="layercard" class="card hidden"></div>
 
 <nav id="toolbar">
   <button id="btn-point"><span class="ic">📍</span>Цэг</button>
@@ -86,6 +89,7 @@
       <button data-ntab="weather" class="ntab tab active">Цаг агаар</button>
       <button data-ntab="astro" class="ntab tab">Нар · Сар</button>
       <button data-ntab="fish" class="ntab tab">Загас</button>
+      <button data-ntab="log" class="ntab tab">🎣 Тэмдэглэл</button>
     </div>
     <button class="close" data-close="nature">✕</button>
   </div>
@@ -94,6 +98,7 @@
     <div id="ntab-weather"></div>
     <div id="ntab-astro" class="hidden"></div>
     <div id="ntab-fish" class="hidden"></div>
+    <div id="ntab-log" class="hidden"></div>
   </div>
 </div>
 
@@ -122,6 +127,21 @@
     <p class="muted small">"Очих" үед интернэтгүйгээр зам дагасан маршрут гаргахад хэрэгтэй.</p>
     <p class="muted small">Wi‑Fi-тай үед нэг удаа татна. Дараа нь интернэтгүй ажиллана.</p>
 
+    <h3>Өндрийн мэдээ — рельеф (~38 МБ)</h3>
+    <div id="terrain-status" class="muted">Шалгаж байна…</div>
+    <div class="progress hidden" id="tr-progress"><div id="tr-bar" class="bar"></div></div>
+    <div id="tr-text" class="muted"></div>
+    <div class="row"><button id="btn-terrain-dl" class="primary">Өндрийн мэдээ татах</button></div>
+    <p class="muted small">Уул толгодын сүүдэр, цэгийн өндөр, замын өндрийн профиль харуулна.</p>
+
+    <h3>GPX / KML (бусад апп, Google Earth)</h3>
+    <div class="row">
+      <button id="btn-gpx">GPX гаргах</button>
+      <button id="btn-kml">KML гаргах</button>
+      <label class="btn">GPX/KML оруулах<input id="file-geo" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" hidden></label>
+    </div>
+    <p class="muted small">Бүх цэг, замаа нэг файлд гаргана. Garmin, Google Earth, OsmAnd-аас авсан GPX/KML-ийг оруулж болно.</p>
+
     <h3>Хадгалсан мэдээлэл</h3>
     <div id="storage-info" class="muted"></div>
     <div class="row">
@@ -134,6 +154,20 @@
     <p class="muted small">Газрын зураг: © OpenStreetMap хувь нэмэрлэгчид, Protomaps. Програм: MapLibre, PMTiles. <span id="app-version"></span></p>
   </div>
 </div>
+
+<!-- SOS -->
+<div id="sos" class="sheet hidden">
+  <div class="sheet-head"><b>🆘 Яаралтай тусламж</b><button class="close" data-close="sos">✕</button></div>
+  <div id="sos-body" class="sheet-body"></div>
+</div>
+
+<!-- Elevation profile -->
+<div id="profile" class="sheet hidden">
+  <div class="sheet-head"><b>⛰ Өндрийн профиль</b><button class="close" data-close="profile">✕</button></div>
+  <div id="profile-body" class="sheet-body"></div>
+</div>
+
+<div id="photoview" class="hidden"><img id="photoview-img" alt=""></div>
 
 <!-- Modal -->
 <div id="modal" class="modal hidden">
@@ -156,5 +190,7 @@
 <script src="app.js"></script>
 <script src="nature.js"></script>
 <script src="goto.js"></script>
+<script src="extras.js"></script>
+<script src="fishlog.js"></script>
 </body>
 </html>
