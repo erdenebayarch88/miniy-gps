@@ -1,7 +1,7 @@
 /* Миний GPS — офлайн газрын зурагтай GPS веб апп */
 'use strict';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.3.0';
 const MONGOLIA_BOUNDS = [[87.7, 41.5], [119.95, 52.2]];
 const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 
@@ -279,6 +279,7 @@ async function initMap() {
     map.addSource('rec', { type: 'geojson', data: emptyFC() });
     map.addSource('measure', { type: 'geojson', data: emptyFC() });
     map.addSource('points', { type: 'geojson', data: emptyFC() });
+    map.addSource('goto', { type: 'geojson', data: emptyFC() });
 
     map.addLayer({ id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#1f6feb', 'fill-opacity': 0.12 } });
     map.addLayer({ id: 'tracks', type: 'line', source: 'tracks', layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -289,6 +290,8 @@ async function initMap() {
       paint: { 'line-color': '#bf8700', 'line-width': 3, 'line-dasharray': [2, 1] } });
     map.addLayer({ id: 'measure-pt', type: 'circle', source: 'measure', filter: ['==', '$type', 'Point'],
       paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#bf8700', 'circle-stroke-width': 2 } });
+    map.addLayer({ id: 'goto', type: 'line', source: 'goto', layout: { 'line-cap': 'round' },
+      paint: { 'line-color': '#0969da', 'line-width': 4, 'line-dasharray': [1, 1.5], 'line-opacity': 0.9 } });
     map.addLayer({ id: 'points', type: 'circle', source: 'points',
       paint: { 'circle-radius': 8, 'circle-color': '#d1242f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
     map.addLayer({ id: 'points-label', type: 'symbol', source: 'points',
@@ -298,6 +301,7 @@ async function initMap() {
       paint: { 'circle-radius': 8, 'circle-color': '#1f6feb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 
     refreshPoints(); refreshTracks(); refreshRec(); updateMe();
+    if (window.onGotoPos) window.onGotoPos();
 
     map.on('click', 'points', (e) => {
       if (state.measure) return;
@@ -353,7 +357,7 @@ function startGPS() {
 
 function onPos(pos) {
   const c = pos.coords;
-  state.me = { lon: c.longitude, lat: c.latitude, acc: c.accuracy, alt: c.altitude, speed: c.speed, t: pos.timestamp };
+  state.me = { lon: c.longitude, lat: c.latitude, acc: c.accuracy, alt: c.altitude, speed: c.speed, heading: c.heading, t: pos.timestamp };
   $('coords').textContent = fmtCoord(c.latitude, c.longitude);
   let extra = `${dms(c.latitude, 'N', 'S')} ${dms(c.longitude, 'E', 'W')} · нарийвчлал ±${Math.round(c.accuracy)} м`;
   if (c.altitude != null) extra += ` · өндөр ${Math.round(c.altitude)} м`;
@@ -361,6 +365,7 @@ function onPos(pos) {
   updateMe();
   if (state.follow && map) map.easeTo({ center: [c.longitude, c.latitude], duration: 500 });
   if (state.rec) onRecPos(state.me);
+  if (window.onGotoPos) window.onGotoPos();
 }
 
 function updateMe() {
@@ -403,6 +408,8 @@ function showPointPopup(p) {
     <div class="muted small">${fmtCoord(p.lat, p.lon)}</div>${distTxt}
     <div class="muted small">${fmtDate(p.created)}</div>
     <div class="row">
+      <button class="small primary" data-act="goto">➜ Очих</button>
+      <button class="small" data-act="weather">🌤 Цаг агаар</button>
       <button class="small" data-act="copy">Хуулах</button>
       <button class="small" data-act="rename">Нэр</button>
       <button class="small danger" data-act="del">Устгах</button>
@@ -413,6 +420,8 @@ function showPointPopup(p) {
 async function pointAction(act, id) {
   const p = state.points.find(x => x.id === id);
   if (!p) return;
+  if (act === 'goto') { if (popup) popup.remove(); closeSheets(); window.startGoto(id); return; }
+  if (act === 'weather') { if (popup) popup.remove(); window.openNatureFor(id); return; }
   if (act === 'copy') {
     const txt = `${p.name}: ${fmtCoord(p.lat, p.lon)}`;
     try { await navigator.clipboard.writeText(txt); toast('Хууллаа'); } catch (e) { toast(txt, 5000); }
@@ -422,6 +431,7 @@ async function pointAction(act, id) {
     p.name = n; await DB.put('points', p);
   } else if (act === 'del') {
     if (!await confirmBox(`"${p.name}" цэгийг устгах уу?`)) return;
+    if (window.gotoId && window.gotoId() === id) window.stopGoto();
     await DB.del('points', id);
     state.points = state.points.filter(x => x.id !== id);
     if (popup) popup.remove();
@@ -441,6 +451,8 @@ function renderPoints() {
     return `<div class="item"><div class="t">${esc(p.name)}</div>
       <div class="muted small">${fmtCoord(p.lat, p.lon)}${d}</div>
       <div class="row"><button class="small primary" data-act="go" data-id="${p.id}">Харах</button>
+      <button class="small" data-act="goto" data-id="${p.id}">➜ Очих</button>
+      <button class="small" data-act="weather" data-id="${p.id}">🌤 Цаг агаар</button>
       <button class="small" data-act="copy" data-id="${p.id}">Хуулах</button>
       <button class="small danger" data-act="del" data-id="${p.id}">Устгах</button></div></div>`;
   }).join('');

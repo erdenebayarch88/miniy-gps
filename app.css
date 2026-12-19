@@ -103,3 +103,15 @@ button.small { padding: 6px 10px; font-size: 13px; }
 .f-per { padding: 7px 10px; border-left: 4px solid #4ac26b; background: #f6f8fa; border-radius: 6px; margin: 6px 0; font-size: 14px; }
 .f-per.major { border-left-color: #1a7f37; }
 .f-week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 4px; font-size: 13px; }
+
+.n-place { font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 8px; max-width: 70%; background: #fff; }
+#n-loc { margin-bottom: 6px; }
+
+/* ---- Очих ---- */
+#gotobar { position: absolute; left: 8px; right: 66px; bottom: calc(var(--safe-b) + 76px); padding: 10px 12px; }
+.g-row { display: flex; align-items: center; gap: 12px; }
+.g-arrow { font-size: 40px; color: var(--blue); width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; transition: transform .3s; }
+.g-name { font-size: 14px; }
+.g-dist { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#gotobar .row { margin-bottom: 0; }
+#gotobar, #measurebar, #trackstats { z-index: 4; }

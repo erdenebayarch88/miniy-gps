@@ -29,6 +29,22 @@
   <span id="ts-dist">0 м</span> · <span id="ts-time">0:00</span> · <span id="ts-speed">0 км/ц</span>
 </div>
 
+<div id="gotobar" class="card hidden">
+  <div class="g-row">
+    <div id="g-arrow" class="g-arrow">➤</div>
+    <div class="g-info">
+      <div class="g-name">➜ <b id="g-name"></b></div>
+      <div class="g-dist" id="g-dist">—</div>
+      <div class="muted small" id="g-dir"></div>
+    </div>
+  </div>
+  <div class="row">
+    <button id="g-compass" class="small">🧭 Луужин</button>
+    <button id="g-fit" class="small">Харах</button>
+    <button id="g-stop" class="small danger">Зогсоох</button>
+  </div>
+</div>
+
 <div id="measurebar" class="card hidden">
   <div><b>Зай хэмжих:</b> <span id="m-total">0 м</span></div>
   <div class="muted">Газрын зураг дээр дарж цэг нэмнэ</div>
@@ -132,5 +148,6 @@
 <script src="map-layers.js"></script>
 <script src="app.js"></script>
 <script src="nature.js"></script>
+<script src="goto.js"></script>
 </body>
 </html>

@@ -5,11 +5,20 @@ const N = {
   tab: 'weather',
   day: 0,            // 0 = өнөөдөр, 1 = маргааш ...
   loading: false,
+  place: null,       // null = миний байршил, эсвэл хадгалсан цэгийн id
 };
 const WEEKDAYS = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
 
 /* ---------- helpers ---------- */
 function nLoc() {
+  if (N.place) {
+    const p = state.points.find(x => x.id === N.place);
+    if (p) return { lat: p.lat, lon: p.lon, src: 'Цэг: ' + p.name, key: 'weather:' + p.id, fixed: true };
+    N.place = null;
+  }
+  const l = nLocMe(); l.key = 'weather'; return l;
+}
+function nLocMe() {
   if (state.me) return { lat: state.me.lat, lon: state.me.lon, src: 'Таны байршил' };
   if (map) { const c = map.getCenter(); return { lat: c.lat, lon: c.lng, src: 'Газрын зургийн төв (GPS олдоогүй)' }; }
   return { lat: 47.9185, lon: 106.9177, src: 'Улаанбаатар' };
@@ -41,14 +50,13 @@ function windDir(deg) {
 }
 
 /* ---------- weather fetch & cache ---------- */
-async function fetchWeather(force) {
-  const loc = nLoc();
-  const cached = await DB.get('kv', 'weather');
-  const fresh = cached && (Date.now() - cached.fetched < 60 * 60 * 1000) &&
+async function fetchWeather(force, loc = nLoc(), silent = false, maxAgeMin = 60) {
+  const cached = await DB.get('kv', loc.key);
+  const fresh = cached && (Date.now() - cached.fetched < maxAgeMin * 60 * 1000) &&
     haversine([cached.lon, cached.lat], [loc.lon, loc.lat]) < 25000;
   if (!force && fresh) return;
   if (!navigator.onLine) { if (force) toast('Интернэт алга. Сүүлд татсан мэдээг харуулж байна.'); return; }
-  N.loading = true; renderNature();
+  if (!silent) { N.loading = true; renderNature(); }
   const params = new URLSearchParams({
     latitude: loc.lat.toFixed(4), longitude: loc.lon.toFixed(4), timezone: 'auto', forecast_days: '7', past_days: '1',
     wind_speed_unit: 'ms',
@@ -60,12 +68,24 @@ async function fetchWeather(force) {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?' + params);
     const data = await r.json();
     if (!r.ok || data.error) throw new Error(data.reason || ('HTTP ' + r.status));
-    await DB.put('kv', { lat: loc.lat, lon: loc.lon, fetched: Date.now(), data }, 'weather');
+    await DB.put('kv', { lat: loc.lat, lon: loc.lon, fetched: Date.now(), data }, loc.key);
   } catch (e) {
-    toast('Цаг агаар татаж чадсангүй: ' + e.message, 4000);
+    if (!silent) toast('Цаг агаар татаж чадсангүй: ' + e.message, 4000);
   } finally {
-    N.loading = false;
+    if (!silent) N.loading = false;
   }
+}
+
+// Интернэттэй үед бүх хадгалсан цэгийн мэдээг урьдчилан татаж хадгална (офлайн үед харахад)
+let prefetching = false;
+async function prefetchPoints() {
+  if (prefetching || !navigator.onLine) return;
+  prefetching = true;
+  try {
+    for (const p of state.points.slice(0, 50)) {
+      await fetchWeather(false, { lat: p.lat, lon: p.lon, key: 'weather:' + p.id }, true, 180);
+    }
+  } finally { prefetching = false; }
 }
 
 // Open-Meteo returns local times like "2026-12-19T14:00" for the place (timezone=auto)
@@ -102,7 +122,7 @@ function renderWeather(el, rec) {
   const ageMin = Math.round((Date.now() - rec.fetched) / 60000);
   const age = ageMin < 60 ? ageMin + ' мин' : ageMin < 2880 ? Math.round(ageMin / 60) + ' цаг' : Math.round(ageMin / 1440) + ' хоног';
   const loc = nLoc();
-  const far = haversine([rec.lon, rec.lat], [loc.lon, loc.lat]);
+  const far = loc.fixed ? 0 : haversine([rec.lon, rec.lat], [loc.lon, loc.lat]);
   const pt = pressureTrend(d);
   const [cIc, cTx] = wmo(c.weather_code);
 
@@ -261,7 +281,7 @@ function renderFish(el) {
     <p class="muted small">Garmin-ий "Hunt & Fish"-тэй ижил solunar онолоор интернэтгүй тооцоолно: <b>гол үе</b> (≈2 цаг) нь сар тэнгэрийн оройн болон доод цэгт байх үе,
     <b>туслах үе</b> (≈1 цаг) нь сар мандах, шингэх үе. Шинэ болон тэргэл сарын үед, мөн нар мандах/шингэхтэй давхцахад хамгийн сайн. Энэ бол ерөнхий баримжаа; ус, улирал, загасны төрлөөс хамаарна.</p>`;
   bindDayNav();
-  DB.get('kv', 'weather').then(rec => {
+  DB.get('kv', nLoc().key).then(rec => {
     const pt = rec && pressureTrend(rec.data);
     if (pt && N.day === 0 && $('f-press')) $('f-press').innerHTML = `<div class="w-press">🎣 Даралт ${Math.round(pt.p)} гПа, ${pt.txt}<br><span class="small">${pt.fish}</span></div>`;
   });
@@ -281,22 +301,37 @@ function bindDayNav() {
 /* ---------- main render ---------- */
 async function renderNature() {
   const loc = nLoc();
-  $('n-loc').textContent = `📍 ${loc.src}: ${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)}`;
+  const me = nLocMe();
+  $('n-loc').innerHTML = `<select id="n-place" class="n-place">
+      <option value="">📍 ${esc(me.src)}</option>
+      ${state.points.map(p => `<option value="${p.id}" ${p.id === N.place ? 'selected' : ''}>🚩 ${esc(p.name)}</option>`).join('')}
+    </select> <span class="muted small">${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)}</span>`;
+  $('n-place').onchange = (e) => {
+    N.place = e.target.value || null; renderNature();
+    fetchWeather(false).then(() => { if (N.tab === 'weather') renderNature(); });
+  };
   ['weather', 'astro', 'fish'].forEach(t => {
     $('ntab-' + t).classList.toggle('hidden', t !== N.tab);
     if (t !== N.tab) $('ntab-' + t).innerHTML = '';
   });
   document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('active', b.dataset.ntab === N.tab));
-  if (N.tab === 'weather') renderWeather($('ntab-weather'), await DB.get('kv', 'weather'));
+  if (N.tab === 'weather') renderWeather($('ntab-weather'), await DB.get('kv', loc.key));
   else if (N.tab === 'astro') renderAstro($('ntab-astro'));
   else renderFish($('ntab-fish'));
 }
 
-$('btn-nature').onclick = () => {
-  const open = $('nature').classList.contains('hidden');
+function openNature(placeId) {
   ['sheet', 'settings'].forEach(id => $(id).classList.add('hidden'));
-  $('nature').classList.toggle('hidden', !open);
-  if (open) { renderNature(); fetchWeather(false).then(() => { if (N.tab === 'weather') renderNature(); }); }
+  $('nature').classList.remove('hidden');
+  N.place = placeId || null;
+  renderNature();
+  fetchWeather(false).then(() => { if (N.tab === 'weather') renderNature(); prefetchPoints(); });
+}
+window.openNatureFor = (id) => { if (typeof popup !== 'undefined' && popup) popup.remove(); openNature(id); };
+$('btn-nature').onclick = () => {
+  if (!$('nature').classList.contains('hidden')) { $('nature').classList.add('hidden'); return; }
+  openNature(null);
 };
+window.addEventListener('online', () => prefetchPoints());
 document.querySelectorAll('.ntab').forEach(b => b.onclick = () => { N.tab = b.dataset.ntab; renderNature(); });
 document.querySelector('[data-close="nature"]').onclick = () => $('nature').classList.add('hidden');
