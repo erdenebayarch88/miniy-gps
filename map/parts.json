@@ -1,0 +1,58 @@
+{
+ "version": "protomaps-20261214-z14",
+ "bytes": 307045533,
+ "parts": [
+  {
+   "name": "mongolia.pmtiles.part00",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part01",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part02",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part03",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part04",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part05",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part06",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part07",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part08",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part09",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part10",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part11",
+   "size": 24000000
+  },
+  {
+   "name": "mongolia.pmtiles.part12",
+   "size": 19045533
+  }
+ ]
+}
